@@ -72,14 +72,30 @@ if (( DISK_USAGE > DISK_THRESHOLD )); then
     log "WARNING: Disk usage exceeded ${DISK_THRESHOLD}%"
 fi
 
-# 4. Application health
-HTTP_STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
-    --max-time 5 "$HEALTH_URL" 2>/dev/null || true)
+# 4. Application health with retries
 
-if [[ "$HTTP_STATUS" == "200" ]]; then
-    log "Application Health: HEALTHY (HTTP $HTTP_STATUS)"
-else
-    log "WARNING: Application Health Check FAILED (HTTP ${HTTP_STATUS:-no response})"
+HTTP_STATUS="000"
+APP_HEALTHY=false
+
+for attempt in 1 2 3; do
+
+    HTTP_STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+        --max-time 5 "$HEALTH_URL" 2>/dev/null || true)
+
+    if [[ "$HTTP_STATUS" == "200" ]]; then
+        APP_HEALTHY=true
+        log "Application Health: HEALTHY (HTTP $HTTP_STATUS)"
+        break
+    fi
+
+    if (( attempt < 3 )); then
+        log "Health check attempt $attempt failed (HTTP ${HTTP_STATUS:-no response}); retrying..."
+        sleep 2
+    fi
+done
+
+if [[ "$APP_HEALTHY" == false ]]; then
+    log "WARNING: Application Health Check FAILED after 3 attempts (HTTP ${HTTP_STATUS:-no response})"
 fi
 
 log "========== Monitoring Completed =========="
