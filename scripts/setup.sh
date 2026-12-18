@@ -25,8 +25,44 @@ if [[ "$EUID" -ne 0 ]]; then
     echo "Usage: sudo ./scripts/setup.sh"
     exit 1
 fi
+# 2. Validate operating system
+if [[ ! -f /etc/os-release ]]; then
+    echo "ERROR: Cannot identify operating system."
+    exit 1
+fi
 
-# 2. Verify project files
+source /etc/os-release
+
+if [[ "$ID" != "ubuntu" ]]; then
+    echo "ERROR: This setup script supports Ubuntu only."
+    exit 1
+fi
+
+echo "Operating System: $PRETTY_NAME"
+
+# 3. Verify systemd
+if ! command -v systemctl >/dev/null 2>&1; then
+    echo "ERROR: systemctl is not available."
+    exit 1
+fi
+
+if [[ "$(ps -p 1 -o comm= | tr -d ' ')" != "systemd" ]]; then
+    echo "ERROR: systemd is not running as PID 1."
+    exit 1
+fi
+
+echo "Service Manager: systemd"
+
+# 4. Verify required commands
+for cmd in apt-get install useradd id runuser systemctl; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        echo "ERROR: Required command not found: $cmd"
+        exit 1
+    fi
+done
+
+echo "Pre-flight command checks: PASSED"
+# 5. Verify project files
 for file in app/app.py app/requirements.txt config/nginx/devops-app; do
     if [[ ! -f "$PROJECT_DIR/$file" ]]; then
         echo "ERROR: Required project file missing: $file"
@@ -34,13 +70,13 @@ for file in app/app.py app/requirements.txt config/nginx/devops-app; do
     fi
 done
 
-# 3. Install system packages
+# 6. Install system packages
 echo "[1/8] Installing system packages..."
 
 apt-get update
 apt-get install -y python3 python3-venv nginx curl
 
-# 4. Create dedicated service account
+# 7. Create dedicated service account
 echo "[2/8] Checking service account..."
 
 if ! id "$SERVICE_USER" >/dev/null 2>&1; then
@@ -48,7 +84,7 @@ if ! id "$SERVICE_USER" >/dev/null 2>&1; then
         --shell /usr/sbin/nologin "$SERVICE_USER"
 fi
 
-# 5. Create application and state directories
+# 8. Create application and state directories
 echo "[3/8] Preparing deployment directories..."
 
 mkdir -p "$DEPLOY_DIR"
@@ -57,7 +93,7 @@ mkdir -p "$STATE_DIR"
 chown "$SERVICE_USER:$SERVICE_USER" "$DEPLOY_DIR" "$STATE_DIR"
 chmod 750 "$DEPLOY_DIR" "$STATE_DIR"
 
-# 6. Deploy application files
+# 9. Deploy application files
 echo "[4/8] Deploying application..."
 
 install -o "$SERVICE_USER" -g "$SERVICE_USER" \
@@ -77,7 +113,7 @@ runuser -u "$SERVICE_USER" -- env HOME="$STATE_DIR" \
     "$DEPLOY_DIR/.venv/bin/pip" install \
     -r "$DEPLOY_DIR/requirements.txt"
 
-# 7. Install systemd service
+# 10. Install systemd service
 echo "[5/8] Configuring systemd..."
 
 cat > "/etc/systemd/system/$SERVICE_NAME.service" <<EOF
@@ -109,7 +145,7 @@ EOF
 systemctl daemon-reload
 systemctl enable "$SERVICE_NAME"
 
-# 8. Configure Nginx
+# 11. Configure Nginx
 echo "[6/8] Configuring Nginx..."
 
 install -o root -g root -m 644 \
@@ -124,14 +160,14 @@ rm -f /etc/nginx/sites-enabled/default
 
 nginx -t
 
-# 9. Start services
+# 12. Start services
 echo "[7/8] Starting services..."
 
 systemctl restart "$SERVICE_NAME"
 systemctl enable nginx
 systemctl reload nginx
 
-# 10. Verify application health
+# 13. Verify application health
 echo "[8/8] Verifying application health..."
 
 HEALTH_URL="http://127.0.0.1/health"
