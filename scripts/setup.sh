@@ -74,7 +74,7 @@ done
 echo "[1/8] Installing system packages..."
 
 apt-get update
-apt-get install -y python3 python3-venv nginx curl
+apt-get install -y python3 python3-venv nginx curl openssl
 
 # 7. Create dedicated service account
 echo "[2/8] Checking service account..."
@@ -148,6 +148,28 @@ systemctl enable "$SERVICE_NAME"
 # 11. Configure Nginx
 echo "[6/8] Configuring Nginx..."
 
+# Generate a self-signed TLS certificate if one does not exist
+echo "Preparing HTTPS certificate..."
+
+SSL_DIR="/etc/nginx/ssl"
+SSL_KEY="$SSL_DIR/devops-app.key"
+SSL_CERT="$SSL_DIR/devops-app.crt"
+
+mkdir -p "$SSL_DIR"
+
+if [[ ! -f "$SSL_KEY" || ! -f "$SSL_CERT" ]]; then
+    openssl req -x509 -nodes -days 365 \
+        -newkey rsa:2048 \
+        -keyout "$SSL_KEY" \
+        -out "$SSL_CERT" \
+        -subj "/CN=localhost"
+fi
+
+chmod 600 "$SSL_KEY"
+chmod 644 "$SSL_CERT"
+
+echo "HTTPS certificate is ready."
+
 install -o root -g root -m 644 \
     "$PROJECT_DIR/config/nginx/devops-app" \
     /etc/nginx/sites-available/devops-app
@@ -170,11 +192,11 @@ systemctl reload nginx
 # 13. Verify application health
 echo "[8/8] Verifying application health..."
 
-HEALTH_URL="http://127.0.0.1/health"
+HEALTH_URL="https://localhost/health"
 HEALTH_OK=false
 
 for attempt in {1..10}; do
-    if curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null; then
+    if curl -kfsS --max-time 5 "$HEALTH_URL" >/dev/null; then
         HEALTH_OK=true
         break
     fi
@@ -200,6 +222,6 @@ echo "Deployment: $DEPLOY_DIR"
 echo "Health URL: $HEALTH_URL"
 echo
 echo "Application health:"
-curl -sS "$HEALTH_URL"
+curl -k -sS "$HEALTH_URL"
 echo
 

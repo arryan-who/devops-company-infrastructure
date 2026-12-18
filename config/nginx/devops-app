@@ -2,6 +2,18 @@ server {
     listen 80;
     server_name localhost;
 
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name localhost;
+
+    ssl_certificate /etc/nginx/ssl/devops-app.crt;
+    ssl_certificate_key /etc/nginx/ssl/devops-app.key;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
     location / {
         proxy_pass http://127.0.0.1:8000;
 
