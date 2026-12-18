@@ -35,6 +35,7 @@ a web application on an Ubuntu Linux environment.
 - scripts/: Automation and monitoring scripts
 - docs/: Architecture, troubleshooting and evidence
 
+
 ## Deployment Architecture
 
 The application is deployed using the following components:
@@ -49,19 +50,36 @@ The application is deployed using the following components:
 
 Check application service:
 
+```bash
 sudo systemctl status devops-app
+```
 
 Check Nginx:
 
+```bash
 sudo systemctl status nginx
+```
 
-Test Application Health:
+Test application health:
 
+```bash
 curl http://localhost/health
+```
 
 Run automated setup:
 
+```bash
 sudo ./scripts/setup.sh
+```
+
+## Monitoring
+
+Application monitoring and automated health checks
+are implemented and operational.
+
+The monitoring script records CPU, memory, disk usage,
+and application health with timestamped logs.
+
 
 ## Author
 Aryan Kumbhar
