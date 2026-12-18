@@ -35,11 +35,33 @@ a web application on an Ubuntu Linux environment.
 - scripts/: Automation and monitoring scripts
 - docs/: Architecture, troubleshooting and evidence
 
-## Project Status
+## Deployment Architecture
 
-Initial repository structure created.
-Implementation is in progress.
+The application is deployed using the following components:
+
+1. Nginx listens for incoming HTTP requests on port 80.
+2. Nginx forwards requests to Gunicorn on 127.0.0.1:8000.
+3. Gunicorn runs the Flask application using two worker processes.
+4. systemd manages the application as the devops-app service.
+5. The application runs under a dedicated Linux service account named devopsapp.
+
+## Deployment Commands
+
+Check application service:
+
+sudo systemctl status devops-app
+
+Check Nginx:
+
+sudo systemctl status nginx
+
+Test Application Health:
+
+curl http://localhost/health
+
+Run automated setup:
+
+sudo ./scripts/setup.sh
 
 ## Author
-
 Aryan Kumbhar
