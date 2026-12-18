@@ -37,8 +37,11 @@ a web application on an Ubuntu Linux environment.
 
 ## Project Status
 
-Initial repository structure created.
-Implementation is in progress.
+Application monitoring and automated health checks
+are implemented and operational.
+
+The monitoring script records CPU, memory, disk usage,
+and application health with timestamped logs.
 
 ## Author
 
