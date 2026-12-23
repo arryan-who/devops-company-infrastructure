@@ -1,13 +1,12 @@
-
 #!/bin/bash
+set -uo pipefail
 
 # DevOps Infrastructure Monitoring Script
+HEALTH_URL="${HEALTH_URL:-https://localhost/health}"
 
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1/health}"
-
-CPU_THRESHOLD=80
-MEMORY_THRESHOLD=80
-DISK_THRESHOLD=80
+CPU_THRESHOLD="${CPU_THRESHOLD:-80}"
+MEMORY_THRESHOLD="${MEMORY_THRESHOLD:-80}"
+DISK_THRESHOLD="${DISK_THRESHOLD:-80}"
 
 LOG_DIR="$(dirname "$0")/../logs"
 LOG_FILE="$LOG_DIR/monitor.log"
@@ -17,6 +16,8 @@ mkdir -p "$LOG_DIR"
 log() {
     echo "[$(date '+%Y-%m-%d %H:%M:%S %Z')] $1" | tee -a "$LOG_FILE"
 }
+
+EXIT_CODE=0
 
 log "========== Monitoring Started =========="
 
@@ -41,9 +42,9 @@ else
 fi
 
 log "CPU Usage: ${CPU_USAGE}%"
-
 if (( CPU_USAGE > CPU_THRESHOLD )); then
     log "WARNING: CPU usage exceeded ${CPU_THRESHOLD}%"
+    EXIT_CODE=1
 fi
 
 # 2. Memory usage
@@ -58,28 +59,26 @@ END {
 }' /proc/meminfo)
 
 log "Memory Usage: ${MEMORY_USAGE}%"
-
 if (( MEMORY_USAGE > MEMORY_THRESHOLD )); then
     log "WARNING: Memory usage exceeded ${MEMORY_THRESHOLD}%"
+    EXIT_CODE=1
 fi
 
 # 3. Disk usage
 DISK_USAGE=$(df -P / | awk 'NR==2 {gsub("%","",$5); print $5}')
 
 log "Root Disk Usage: ${DISK_USAGE}%"
-
 if (( DISK_USAGE > DISK_THRESHOLD )); then
-    log "WARNING: Disk usage exceeded ${DISK_THRESHOLD}%"
+    log "WARNING: Root disk usage exceeded ${DISK_THRESHOLD}%"
+    EXIT_CODE=1
 fi
 
-# 4. Application health with retries
-
+# 4. Application health with retries over HTTPS
 HTTP_STATUS="000"
 APP_HEALTHY=false
 
 for attempt in 1 2 3; do
-
-    HTTP_STATUS=$(curl -sS -o /dev/null -w "%{http_code}" \
+    HTTP_STATUS=$(curl -ksS -o /dev/null -w "%{http_code}" \
         --max-time 5 "$HEALTH_URL" 2>/dev/null || true)
 
     if [[ "$HTTP_STATUS" == "200" ]]; then
@@ -89,13 +88,15 @@ for attempt in 1 2 3; do
     fi
 
     if (( attempt < 3 )); then
-        log "Health check attempt $attempt failed (HTTP ${HTTP_STATUS:-no response}); retrying..."
+        log "Health check attempt $attempt failed (HTTP ${HTTP_STATUS:-000}); retrying..."
         sleep 2
     fi
 done
 
 if [[ "$APP_HEALTHY" == false ]]; then
-    log "WARNING: Application Health Check FAILED after 3 attempts (HTTP ${HTTP_STATUS:-no response})"
+    log "WARNING: Application Health Check FAILED after 3 attempts (HTTP ${HTTP_STATUS:-000})"
+    EXIT_CODE=1
 fi
 
 log "========== Monitoring Completed =========="
+exit "$EXIT_CODE"
