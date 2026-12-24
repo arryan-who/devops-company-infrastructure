@@ -63,7 +63,7 @@ sudo systemctl status nginx
 Test application health:
 
 ```bash
-curl http://localhost/health
+curl -k -i http://localhost/health
 ```
 
 Run automated setup:
